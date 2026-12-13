@@ -1,6 +1,6 @@
 // Builds the branded report PDF on the phone (no internet needed).
 const PDFGen = (() => {
-  const W = 612, H = 792, ML = 72, MR = 72, CW = W - ML - MR, TOP = H - 128, BOTTOM = 72;
+  const BODY = 10, W = 612, H = 792, ML = 72, MR = 72, CW = W - ML - MR, TOP = H - 128, BOTTOM = 72;
   const ORANGE = [0.77, 0.35, 0.07], FOOTBLUE = [0.18, 0.33, 0.59], BLACK = [0, 0, 0], GREY = [0.55, 0.57, 0.6], RED = [0.9, 0.1, 0.1], LINKBLUE = [0.02, 0.39, 0.76];
   let assets;
 
@@ -48,7 +48,7 @@ const PDFGen = (() => {
       p.drawText('BC Underground Inc', { x: ML, y: 38, size: 10.5, font: this.f.i, color: rgb(...FOOTBLUE) });
       const fw = this.f.i.widthOfTextAtSize(site, 10.5);
       p.drawText(site, { x: W - MR - fw, y: 38, size: 10.5, font: this.f.i, color: rgb(...FOOTBLUE) });
-      this.y = first ? H - 138 : TOP;
+      this.y = first ? H - 132 : TOP;
     }
     ensure(h) { if (this.y - h < BOTTOM) this.newPage(); }
     gap(h) { this.y -= h; }
@@ -59,17 +59,18 @@ const PDFGen = (() => {
       const parts = this.clean(text).split('**');
       parts.forEach((part, idx) => {
         const bold = !!o.bold !== (idx % 2 === 1);
-        part.split(/(\s+)/).forEach(w => { if (w) out.push({ w, bold, space: /^\s+$/.test(w) }); });
+        let it = false; if (idx % 2 === 1 && part.startsWith('~')) { part = part.slice(1); it = true; } // **~text** = bold italic
+        part.split(/(\s+)/).forEach(w => { if (w) out.push({ w, bold, it, space: /^\s+$/.test(w) }); });
       });
       return out;
     }
     lines(text, o, width) {
-      const size = o.size || 11, res = [];
+      const size = o.size || BODY, res = [];
       for (const para of String(text || '').split('\n')) {
         const toks = this.tokens(para, o);
         let line = [], lw = 0;
         for (const t of toks) {
-          const tw = this.font(t.bold, o.italic).widthOfTextAtSize(t.w, size);
+          const tw = this.font(t.bold, o.italic || t.it).widthOfTextAtSize(t.w, size);
           if (t.space) { if (line.length) { line.push({ ...t, tw }); lw += tw; } continue; }
           if (lw + tw > width && line.length) {
             while (line.length && line[line.length - 1].space) lw -= line.pop().tw;
@@ -89,7 +90,7 @@ const PDFGen = (() => {
     }
     text(text, o = {}) {
       if (text == null || String(text).trim() === '') return;
-      const size = o.size || 11, lh = size * (o.lh || 1.32), indent = o.indent || 0, width = (o.width || CW) - indent;
+      const size = o.size || BODY, lh = size * (o.lh || 1.36), indent = o.indent || 0, width = (o.width || CW) - indent;
       const color = rgb(...(o.color || BLACK));
       const ls = this.lines(text, o, width);
       ls.forEach((ln, idx) => {
@@ -101,7 +102,7 @@ const PDFGen = (() => {
           this.page.drawText(o.bullet, { x: ML + indent - (o.bulletW || 16), y: this.y - size, size, font: this.f.r, color });
         }
         for (const t of ln.toks) {
-          if (!t.space) this.page.drawText(t.w, { x, y: this.y - size, size, font: this.font(t.bold, o.italic), color });
+          if (!t.space) this.page.drawText(t.w, { x, y: this.y - size, size, font: this.font(t.bold, o.italic || t.it), color });
           x += t.tw;
         }
         if (o.underline && ln.w) {
@@ -112,7 +113,7 @@ const PDFGen = (() => {
       });
       this.y -= (o.after == null ? 8 : o.after);
     }
-    heading(t, o = {}) { this.gap(o.before == null ? 10 : o.before); this.text(t, { bold: true, size: o.size || 11.5, keep: 60, underline: o.underline, after: o.after == null ? 10 : o.after, color: o.color, align: o.align }); }
+    heading(t, o = {}) { this.gap(o.before == null ? 10 : o.before); this.text(t, { bold: true, size: o.size || 10.5, keep: 60, underline: o.underline, after: o.after == null ? 10 : o.after, color: o.color, align: o.align }); }
     async image(img, caption, maxW, maxH, x) {
       const s = Math.min(maxW / img.width, maxH / img.height, 1.5);
       const w = img.width * s, h = img.height * s;
@@ -134,7 +135,7 @@ const PDFGen = (() => {
       const maxW = pair.length === 2 ? (CW - 18) / 2 : (a.size === 'half' ? CW * 0.55 : CW * 0.82);
       const maxH = pair.length === 2 ? 260 : (a.size === 'half' ? 300 : 300);
       const dims = pair.map(it => { const s = Math.min(maxW / it.img.width, maxH / it.img.height); return { w: it.img.width * s, h: it.img.height * s }; });
-      const capH = Math.max(...pair.map((it, k) => it.cap ? fl.lines(it.cap, { bold: true, size: 10 }, dims[k].w + 20).length * 13 : 0));
+      const capH = Math.max(...pair.map((it, k) => it.cap ? fl.lines(it.cap, { italic: true, size: 9.5 }, dims[k].w + 20).length * 12 : 0));
       const rowH = Math.max(...dims.map(d => d.h)) + capH + 6;
       fl.ensure(rowH + 6);
       const totalW = dims.reduce((s, d) => s + d.w, 0) + (pair.length - 1) * 18;
@@ -145,8 +146,8 @@ const PDFGen = (() => {
         fl.page.drawImage(it.img, { x, y: top - d.h, width: d.w, height: d.h });
         if (it.cap) {
           const saveY = fl.y; fl.y = top - d.h - 4;
-          const cw = d.w + 20, cl = fl.lines(it.cap, { bold: true, size: 10 }, cw);
-          cl.forEach(ln => { let cx = x + (d.w - ln.w) / 2; ln.toks.forEach(t => { if (!t.space) fl.page.drawText(t.w, { x: cx, y: fl.y - 10, size: 10, font: fl.f.b }); cx += t.tw; }); fl.y -= 13; });
+          const cw = d.w + 20, cl = fl.lines(it.cap, { italic: true, size: 9.5 }, cw);
+          cl.forEach(ln => { let cx = x + (d.w - ln.w) / 2; ln.toks.forEach(t => { if (!t.space) fl.page.drawText(t.w, { x: cx, y: fl.y - 10, size: 9.5, font: fl.f.i }); cx += t.tw; }); fl.y -= 12; });
           fl.y = saveY;
         }
         x += d.w + 18;
@@ -181,7 +182,7 @@ const PDFGen = (() => {
 
     // Page 1 header block
     fl.newPage(true);
-    fl.text(`Project No.  ${r.projectNo}`, { align: 'right', after: 6 });
+    fl.text(`Project No.  ${r.projectNo}`, { align: 'right', after: 2 });
     fl.text(`To:  ${r.toName || ''}`, { after: 12 });
     fl.text(fmtDate(r.reportDate), { after: 6 });
 
@@ -193,7 +194,7 @@ const PDFGen = (() => {
     fl.text('WITHOUT PREJUDICE.', { underline: true, after: 2 });
     fl.text(fill(TEXT.limitations111, r), { after: 10 });
     fl.text('1.12', { after: 10 });
-    fl.text(TEXT.limitations112.replace('**Conflict of Interest.**', '**Conflict of Interest.**'), { after: 10 });
+    fl.text(TEXT.limitations112.replace('**Conflict of Interest.**', '**~Conflict of Interest.**'), { after: 10 });
 
     fl.heading('1.2 SYSTEM RECORDS:', { underline: true });
     fl.text(r.recordsIntro || TEXT.recordsIntro, { after: 8 });
@@ -209,7 +210,7 @@ const PDFGen = (() => {
     const secs = SECTIONS.filter(s => r.sections[s.key] && r.sections[s.key].on);
     const evalSecs = secs.filter(s => s.group === 'eval');
     if (evalSecs.length) {
-      fl.heading('Evaluation of Components', { before: 12, underline: true });
+      fl.heading('Evaluation of Components', { before: 12 });
       for (const s of evalSecs) await section(fl, s, r, getImg);
     }
     const e14 = secs.filter(s => s.group === 'e14');
@@ -227,11 +228,11 @@ const PDFGen = (() => {
     // MAINTAIN page
     fl.newPage();
     fl.y += 34;
-    fl.text(TEXT.maintainTitle, { size: 26, align: 'center', color: RED, after: 6, lh: 1.1 });
+    fl.text(TEXT.maintainTitle, { size: 22, align: 'center', color: RED, after: 6, lh: 1.1 });
     fl.text(TEXT.maintainSub, { bold: true, size: 12, align: 'center', color: [0.18, 0.45, 0.71], after: 8 });
-    fl.text(TEXT.maintainIntro, { italic: true, size: 12, align: 'center', color: GREY, after: 8, indent: 20, width: CW - 20 });
-    fl.text(TEXT.maintainObjLead, { italic: true, size: 12, align: 'center', color: GREY, after: 6 });
-    TEXT.maintainObj.forEach(s => fl.text(s, { italic: true, size: 12, color: GREY, indent: 170, bullet: '•', after: 2 }));
+    fl.text(TEXT.maintainIntro, { italic: true, size: 11.5, align: 'center', color: GREY, after: 8, indent: 20, width: CW - 20 });
+    fl.text(TEXT.maintainObjLead, { italic: true, size: 11.5, align: 'center', color: GREY, after: 6 });
+    TEXT.maintainObj.forEach(s => fl.text(s, { italic: true, size: 11.5, color: GREY, indent: 170, bullet: '•', after: 2 }));
     fl.gap(16);
     fl.text(TEXT.maintainReg, { bold: true, align: 'center', after: 2 });
     fl.text(TEXT.maintainRegLink, { bold: true, align: 'center', color: LINKBLUE, underline: true, after: 14 });
@@ -243,28 +244,34 @@ const PDFGen = (() => {
     fl.heading('1.5 SUMMARY');
     fl.text(TEXT.summaryIntro, { after: 12 });
     fl.text(TEXT.summaryLead, { bold: true, after: 8 });
-    (r.generally || '').split('\n').map(s => s.trim()).filter(Boolean).forEach(s => fl.text(s.replace(/^[-•]\s*/, ''), { indent: 18, after: 4 }));
+    const finds = r.findings ? r.findings.map(f => f.code === 'custom' ? (f.text || '').trim() : ((FINDINGS.find(x => x.code === f.code) || {}).term || '')).filter(Boolean)
+      : (r.generally || '').split('\n').map(t => t.trim().replace(/^[-\u2022]\s*/, '')).filter(Boolean);
+    finds.forEach(t => fl.text(/[.!?]$/.test(t) ? t : t + '.', { indent: 18, after: 4 }));
     fl.gap(8);
     if (r.conclusion) { fl.heading('CONCLUSION'); fl.text(r.conclusion, { after: 10 }); }
     if (r.recommendations) {
-      fl.heading('Recommendations', { underline: true });
+      fl.heading('Recommendations');
       let n = 0;
       r.recommendations.split('\n').forEach(line => {
-        const s = line.trim(); if (!s) { fl.gap(4); return; }
-        if (/^[-•*]\s*/.test(s)) fl.text(s.replace(/^[-•*]\s*/, ''), { indent: 54, bullet: '•', after: 2 });
-        else if (/^\d+[.)]/.test(s)) { n++; fl.text(s.replace(/^\d+[.)]\s*/, ''), { indent: 18, bullet: `${n}.`, bulletW: 18, bold: true, after: 4 }); }
-        else fl.text(s, { indent: 36, after: 4 });
+        let s = line.trim(); if (!s) { fl.gap(4); return; }
+        s = s.replace(/^([-\u2022*]\s*|\d+[.)]\s*)?(Improvement|Caution|Repair):/i, (m, p1, w) => `${p1 || ''}**${w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()}:**`);
+        if (/^\d+[.)]/.test(s)) { n++; fl.text(s.replace(/^\d+[.)]\s*/, ''), { indent: 36, bullet: `${n}.`, bulletW: 18, bold: true, after: 3 }); }
+        else fl.text(s.replace(/^([-\u2022o]|\*(?!\*))\s+/, '').replace(/^([-\u2022]|\*(?!\*))/, ''), { indent: n ? 72 : 36, bullet: 'o', bulletW: 16, after: 2 });
       });
       fl.gap(8);
     }
     fl.text(TEXT.regulation, { after: 10 });
     fl.text(TEXT.closing, { after: 14 });
-    fl.ensure(120);
+    fl.ensure(170);
+    fl.text(`**${(S.inspector || '').split(',')[0]},** ${(S.inspector || '').split(',').slice(1).join(',').trim()}`, { italic: false, after: 1 });
+    fl.text(S.reg, { italic: true, after: 4 });
     if (S.stampId) {
       const st = await getImg(S.stampId);
-      if (st) { const h = 70, w = st.width * h / st.height; fl.page.drawImage(st, { x: W - MR - w - 20, y: fl.y - h - 10, width: w, height: h }); }
-    }
-    [S.inspector, S.reg, S.phone, 'BC UNDERGROUND INC', S.email].filter(Boolean).forEach((s, k) => fl.text(s, { bold: k === 0, after: 1 }));
+      if (st) { const h = 62, w = st.width * h / st.height; fl.page.drawImage(st, { x: ML + 6, y: fl.y - h, width: w, height: h }); fl.y -= h + 8; }
+    } else fl.gap(8);
+    fl.text(S.phone, { italic: true, after: 1 });
+    fl.text('BC UNDERGROUND Inc', { bold: true, after: 10 });
+    fl.text(S.email, { color: LINKBLUE, underline: true, after: 4 });
 
     // Disclaimer
     fl.newPage();
@@ -313,15 +320,21 @@ const PDFGen = (() => {
     if (s.special === 'scum') {
       fl.text(TEXT.scumIntro, { after: 8 });
       const rows = [];
-      if (d.scum !== '' && d.scum != null) rows.push(`Scum - ${d.scum}"`);
-      if (d.sludge !== '' && d.sludge != null) rows.push(`Sludge - ${d.sludge}"`);
-      if (d.scum2 || d.sludge2) { rows.unshift('Chamber 1'); rows.push('Chamber 2'); if (d.scum2) rows.push(`Scum - ${d.scum2}"`); if (d.sludge2) rows.push(`Sludge - ${d.sludge2}"`); }
-      rows.forEach(t => fl.text(t, { bold: true, indent: 36, after: 2 }));
+      if (d.scum !== '' && d.scum != null) rows.push(`Scum \u2013 ${d.scum}"`);
+      if (d.sludge !== '' && d.sludge != null) rows.push(`Sludge \u2013 ${d.sludge}"`);
+      if (d.scum2 || d.sludge2) { rows.unshift('Chamber 1'); rows.push('Chamber 2'); if (d.scum2) rows.push(`Scum \u2013 ${d.scum2}"`); if (d.sludge2) rows.push(`Sludge \u2013 ${d.sludge2}"`); }
+      rows.forEach(t => fl.text(t, { after: 2 }));
       fl.gap(8);
-      const rec = d.pump === 'yes' ? ' At the time of the assessment, a pump out is recommended.' : d.pump === 'no' ? ' At the time of the assessment, a pump out is not recommended.' : '';
+      const rec = d.pump === 'yes' ? ' At the time of the assessment, a pump out is required.' : d.pump === 'no' ? ' At the time of the assessment, a pump out is not required.' : '';
       fl.text(TEXT.pumpRule + rec, { after: 8 });
     }
-    fl.text(d.notes, { after: 10 });
+    if (s.group === 'eval') {
+      (d.notes || '').split('\n').map(t => t.trim()).filter(Boolean).forEach(t => {
+        if (/^[-\u2022]/.test(t)) fl.text(t.replace(/^[-\u2022]\s*/, ''), { indent: 72, bullet: '\u2713', italic: true, size: 9.5, after: 2 });
+        else fl.text(t, { indent: 36, bullet: 'o', bulletW: 16, after: 8 });
+      });
+      fl.gap(4);
+    } else fl.text(d.notes, { after: 10 });
     await photos(fl, d.photos, getImg);
   }
 

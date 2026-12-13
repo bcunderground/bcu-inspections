@@ -156,6 +156,7 @@
     cur = await DB.get('reports', id);
     if (!cur) return go('');
     if (cur.status !== 'draft') return go(`#send/${id}`);
+    if (!cur.findings) { cur.findings = (cur.generally || '').split('\n').map(t => t.trim()).filter(Boolean).map(text => ({ code: 'custom', text })); if (!cur.findings.length) cur.findings.push({ code: '' }); }
     setTitle(cur.projectNo);
     const r = cur;
     const t = r.type;
@@ -165,7 +166,7 @@
         <label class="check"><input type="checkbox" data-f="sections.${s.key}.on" ${d.on ? 'checked' : ''}> Include in report</label>
         ${inp(`sections.${s.key}.title`, 'Heading (leave blank for standard)', 'text', s.title)}
         ${s.special === 'scum' ? `<div class="grid2">${inp(`sections.${s.key}.scum`, 'Scum (inches)', 'text', 'e.g. 18', 'inputmode="decimal"')}${inp(`sections.${s.key}.sludge`, 'Sludge (inches)', 'text', 'e.g. 5', 'inputmode="decimal"')}${inp(`sections.${s.key}.scum2`, 'Chamber 2 scum (optional)', 'text', '', 'inputmode="decimal"')}${inp(`sections.${s.key}.sludge2`, 'Chamber 2 sludge (optional)', 'text', '', 'inputmode="decimal"')}</div>
-          <label for="f-pump">Pump-out recommended?</label><select id="f-pump" data-f="sections.${s.key}.pump"><option value="">Don't say</option><option value="yes" ${d.pump === 'yes' ? 'selected' : ''}>Yes, recommended</option><option value="no" ${d.pump === 'no' ? 'selected' : ''}>Not recommended</option></select>` : ''}
+          <label for="f-pump">Pump-out</label><select id="f-pump" data-f="sections.${s.key}.pump"><option value="">Choose…</option><option value="yes" ${d.pump === 'yes' ? 'selected' : ''}>Required</option><option value="no" ${d.pump === 'no' ? 'selected' : ''}>Not required at the time of the assessment</option></select>` : ''}
         ${ta(`sections.${s.key}.notes`, 'Observations', 'Tap here, then dictate what you see')}
         ${photoBlock(`sections.${s.key}.photos`)}
       </div></details>`;
@@ -208,10 +209,14 @@
       <button type="button" class="sec" id="addx" style="width:100%">+ Add another section</button>
 
       <details class="sec"><summary><span class="dot ${r.conclusion ? 'done' : ''}"></span>1.5 Summary & conclusion</summary><div class="body">
-        ${ta('generally', 'Generally, and at the time of the site visit: (one point per line)', 'System operation could not be fully determined.', 3)}
+        <label>Generally, and at the time of the site visit:</label>
+        <div id="findings"></div>
+        <button type="button" class="sec" id="addfind" style="width:100%">+ Add another finding</button>
+        <p class="hint">Only the wording you pick prints on the report. The ROWP reference and the "i" details are for you only.</p>
         ${ta('conclusion', 'Conclusion', '')}
         ${ta('recommendations', 'Recommendations', '1. Main recommendation\n- detail point\n- detail point', 6)}
-        <p class="hint">Start a line with "1." for a numbered item or "-" for a bullet.</p>
+        <div class="row" style="margin-top:6px">${REC_LABELS.map(l => `<span class="row" style="flex:1 1 150px;flex-wrap:nowrap;gap:4px"><button type="button" class="sec" data-reclabel="${l.code}" style="flex:1">+ ${esc(l.term)}</button><button type="button" class="info" data-info="${l.code}" aria-label="ROWP details for ${esc(l.term)}">i</button></span>`).join('')}</div>
+        <p class="hint">Start a line with "1." for a numbered item or "-" for a bullet. The buttons add a line starting with Improvement:, Caution: or Repair: (ROWP 8.4.2 g to i), printed in bold.</p>
       </div></details>
 
       <details class="sec"><summary><span class="dot ${(r.appendices || []).length || r.invoice ? 'done' : ''}"></span>Attached documents</summary><div class="body">
@@ -235,7 +240,7 @@
       </form>
       <div id="pdfout"></div>`;
 
-    drawObjective(); drawAppendices();
+    drawObjective(); drawAppendices(); drawFindings();
     for (const el of view.querySelectorAll('[data-photos]')) drawPhotos(el);
     bindEditor();
   }
@@ -247,6 +252,23 @@
     } else {
       w.innerHTML = `<div class="card small" style="margin:4px 0">${esc(PDFGen.fill(objTemplate(cur), cur)).replace(/\*\*/g, '')}</div><button type="button" class="ghost" id="objedit">Change the wording for this report</button>`;
     }
+  }
+  function drawFindings() {
+    const w = $('#findings'); if (!w) return;
+    w.innerHTML = cur.findings.map((f, i) => {
+      const def = FINDINGS.find(x => x.code === f.code);
+      return `<div class="find"><div class="row" style="flex-wrap:nowrap;gap:6px"><select data-find="${i}" aria-label="Finding ${i + 1}" style="flex:1"><option value="">Choose a finding…</option>${FINDINGS.map(x => `<option value="${x.code}" ${x.code === f.code ? 'selected' : ''}>${esc(x.term)}</option>`).join('')}<option value="custom" ${f.code === 'custom' ? 'selected' : ''}>Custom (type or dictate)</option></select>
+        ${def ? `<button type="button" class="info" data-info="${def.code}" aria-label="ROWP details">i</button>` : ''}<button type="button" class="ghost" data-delfind="${i}" aria-label="Remove finding" style="flex:none;color:#c62828">&#10005;</button></div>
+        ${def ? `<p class="tag">ROWP 8.4.2 (${def.code})</p>` : ''}
+        ${f.code === 'custom' ? `<div class="dict" style="margin-top:8px"><textarea id="f-findings.${i}.text" data-f="findings.${i}.text" rows="2" placeholder="Type or dictate">${esc(f.text || '')}</textarea>${SR ? `<button type="button" class="mic" data-mic="findings.${i}.text" aria-label="Dictate">&#127908;</button>` : ''}</div>` : ''}</div>`;
+    }).join('');
+  }
+  function showInfo(code) {
+    const it = FINDINGS.concat(REC_LABELS).find(x => x.code === code); if (!it) return;
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><b>ROWP 8.4.2 (${it.code}) ${esc(it.term)}</b> <span class="tag">(for you only, not printed)</span>${it.code <= 'f' ? '<p>This is when:</p>' : ''}<ul>${it.detail.map(d => d.startsWith('\u2013') ? `<li class="sub">${esc(d.slice(1).trim())}</li>` : `<li>${esc(d)}</li>`).join('')}</ul><button type="button" style="width:100%">Close</button></div>`;
+    m.onclick = e => { if (e.target === m || e.target.tagName === 'BUTTON') m.remove(); };
+    document.body.appendChild(m);
   }
   async function drawAppendices() {
     const a = $('#apx');
@@ -261,7 +283,6 @@
     setTitle(cur.projectNo);
   }
 
-  let rec = null;
   function bindEditor() {
     const form = $('#form');
     form.addEventListener('input', e => {
@@ -283,6 +304,7 @@
     form.addEventListener('change', async e => {
       const el = e.target;
       if (el.dataset.f === 'type' || el.dataset.f === 'reason') { save(true); return editor(cur.id); }
+      if (el.dataset.find != null) { const f = cur.findings[+el.dataset.find]; f.code = el.value; save(true); drawFindings(); if (f.code === 'custom') { const t = document.getElementById(`f-findings.${el.dataset.find}.text`); if (t) t.focus(); } return; }
       if (el.dataset.add) {
         const files = [...el.files]; el.value = '';
         if (!files.length) return;
@@ -310,6 +332,14 @@
     form.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.mic) return dictate(b);
+      if (b.dataset.info) return showInfo(b.dataset.info);
+      if (b.id === 'addfind') { cur.findings.push({ code: '' }); save(true); return drawFindings(); }
+      if (b.dataset.delfind) { cur.findings.splice(+b.dataset.delfind, 1); if (!cur.findings.length) cur.findings.push({ code: '' }); save(true); return drawFindings(); }
+      if (b.dataset.reclabel) {
+        const l = REC_LABELS.find(x => x.code === b.dataset.reclabel), t = $('#f-recommendations');
+        t.value = t.value.replace(/\s+$/, '') + (t.value.trim() ? '\n' : '') + l.term + ': ';
+        t.dispatchEvent(new Event('input', { bubbles: true })); t.focus(); t.setSelectionRange(t.value.length, t.value.length); return;
+      }
       if (b.dataset.ph) {
         const box = b.closest('[data-photos]'), i = +b.closest('.ph').dataset.i, arr = getPath(cur, box.dataset.photos);
         if (b.dataset.ph === 'del') { if (!confirm('Remove this photo?')) return; const [p] = arr.splice(i, 1); if (!p.shared) DB.del('blobs', p.id); }
@@ -338,26 +368,56 @@
     });
   }
 
-  function dictate(btn) {
-    const el = document.getElementById('f-' + btn.dataset.mic);
-    if (rec) { rec.stop(); return; }
-    try {
-      rec = new SR(); rec.lang = 'en-CA'; rec.continuous = true; rec.interimResults = false;
-      rec.onresult = ev => {
-        for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) {
-          let txt = ev.results[i][0].transcript.trim();
-          if (!txt) continue;
-          const before = el.value;
-          if (!before || /[.!?]\s*$/.test(before) || /\n$/.test(before)) txt = txt.charAt(0).toUpperCase() + txt.slice(1);
-          el.value = before + (before && !/\s$/.test(before) ? ' ' : '') + txt;
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      };
-      rec.onend = () => { btn.classList.remove('on'); rec = null; };
-      rec.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('Microphone not allowed. Use the mic on your keyboard instead.', 4000); };
-      rec.start(); btn.classList.add('on'); toast('Listening… tap the mic again to stop');
-    } catch (err) { toast('Dictation not available here. Use the mic on your keyboard.', 4000); rec = null; }
+  // Dictation: always ADDS to what is already in the box. Works one phrase at a time and keeps
+  // listening (restarts after each pause) until the mic is tapped again. Safari on iPhone
+  // handles this better than one long session.
+  let dict = null; // { btn, el, rec, base, on }
+  function stopDictation() {
+    if (!dict) return;
+    const d = dict; dict = null; d.on = false;
+    d.btn.classList.remove('on');
+    try { d.rec && d.rec.stop(); } catch (e) { /* already stopped */ }
   }
+  function joinText(base, add) {
+    add = add.trim(); if (!add) return base;
+    if (!base.trim() || /[.!?:]\s*$/.test(base) || /\n\s*$/.test(base)) add = add.charAt(0).toUpperCase() + add.slice(1);
+    return base + (base && !/\s$/.test(base) ? ' ' : '') + add;
+  }
+  function dictate(btn) {
+    const same = dict && dict.btn === btn;
+    stopDictation();
+    if (same) return; // second tap on the same mic = stop
+    const el = document.getElementById('f-' + btn.dataset.mic);
+    if (!el) return;
+    const d = dict = { btn, el, on: true, base: el.value, fails: 0 };
+    const startRound = () => {
+      if (!d.on) return;
+      const rec = d.rec = new SR();
+      rec.lang = 'en-CA'; rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 1;
+      d.base = d.el.value;
+      rec.onresult = ev => {
+        let txt = '';
+        for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+        d.el.value = joinText(d.base, txt);
+        d.el.dispatchEvent(new Event('input', { bubbles: true }));
+        d.fails = 0;
+      };
+      rec.onerror = ev => {
+        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { toast('Microphone not allowed. Use the mic on your keyboard instead.', 4500); d.on = false; }
+        else if (ev.error !== 'no-speech' && ev.error !== 'aborted') d.fails++;
+      };
+      rec.onend = () => {
+        if (d.on && dict === d && d.fails < 3) { try { startRound(); return; } catch (e) { /* fall through */ } }
+        if (dict === d) stopDictation();
+      };
+      rec.start();
+    };
+    try { startRound(); btn.classList.add('on'); toast('Listening… tap the mic again to stop'); }
+    catch (err) { dict = null; btn.classList.remove('on'); toast('Dictation not available here. Use the mic on your keyboard.', 4500); }
+  }
+  // Stop listening if you leave the screen or the app.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopDictation(); });
+  window.addEventListener('hashchange', stopDictation);
 
   function fileName(r) { return `BC Underground Inc ${r.projectNo.replace(/-/g, '_')} ${(r.address || '').split(',')[0]} Combined.pdf`.replace(/[\\/:*?"<>|]/g, ''); }
   async function makePdf(r) {

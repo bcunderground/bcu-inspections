@@ -93,3 +93,73 @@ const DEFAULT_SETTINGS = {
   clientSubject: 'Septic Inspection Report {projectNo} - {address}',
   clientBody: 'Hello {first},\n\nPlease find attached the septic system inspection report for {address}.\n\nThank you,',
 };
+
+// ROWP Practice Guidelines 8.4.2 terminology. "term" prints on the report; "ref" and "detail" are for Marek only (never printed).
+const FINDINGS = [
+  { code: 'a', term: 'This system is operating in a normal manner as intended by its design', detail: [
+    'All wastewater was confirmed to arrive at each component and travel through the system in a normal manner without wastewater backing up or being diverted;',
+    'In a gravity distribution system, all dispersal pipes receive approximately equal flows, or, flows with variations not exceeding 10% for any one pipe;',
+    'In a pressurized distribution system, all laterals receive approximately equal flows and the squirt height as measured at the ends of all laterals does not vary by more than approximately 10% from the original squirt height recorded at time of commissioning, or as compared to all other laterals;',
+    'The effluent sample(s) taken from the treatment plant/process meet the permit/Filing document standards;',
+    'For a lagoon, the effluent level is below the design freeboard;',
+    'Where a treatment plant or process is installed, the results of laboratory testing will determine whether the effluent quality meets the requirements of the design. Even if all other aspects of the system are or appear in good order, where effluent strength exceeds the requirements, the system is identified to be experiencing a “performance malfunction.”'] },
+  { code: 'b', term: 'This system is operating, but a partial restriction or backing up is occurring', detail: [
+    'All wastewater was confirmed to arrive at each component but was found to partially back up or was restricted at any component. This can be evident as a fluid level higher than the invert of the outlet pipe but not reaching the mid-point of an inlet or outlet pipe;',
+    'In a gravity distribution system, all dispersal pipes receive flows however variations exceeding 10% but less than 25% for any one pipe was observed inside and along the runs of any dispersal pipe;',
+    'At the end of a pump cycle or flow test, effluent is observed to flow backward into the distribution box from one or more distribution pipes;',
+    'In a pressurized distribution system, flows are visible from all laterals, but one or more laterals had a variation greater than 10% from the original squirt height recorded in the system commissioning or as compared to the other laterals;',
+    'For a lagoon, the effluent level is approximately at the designed freeboard.'] },
+  { code: 'c', term: 'Performance malfunction', detail: [
+    'The dispersal area has less Vertical Separation than required by the standards at the time of construction',
+    'The fluid level is at or above the mid-point of any inlet or outlet pipe of any component;',
+    'Any backing up is found in a pump chamber, siphon or other dosing device contrary to the normal operating level for that component;',
+    'Wastewater is escaping or groundwater is entering from any point in the system contrary to plan/design;',
+    'In a gravity distribution system, one or more dispersal pipes have no visible flow or variations of 25% or more are observed inside and along the runs of any dispersal pipe;',
+    'In a pressurized distribution system, one or more laterals have no visible flow or variations of 25% or more are observed in any lateral during a squirt test;',
+    'Effluent or monitoring port samples do not meet the requirements of the original permit or Filing document;',
+    'Intrusion of solids into the dispersal area (high BOD due to inadequate septic tank maintenance) and diminished performance of CTDS, type 2 or type 3 technologies (no longer meeting the SSR performance standards);',
+    'For a lagoon, the effluent level is above the design freeboard of the lagoon (normally 0.6 m below the top of berm).'] },
+  { code: 'd', term: 'System operation could not be fully determined', detail: [
+    'The ROWP could not gain access to the building to confirm where all wastewater flows travel to.',
+    'The system has not been in use for several weeks and the ROWP has concerns that observations may not reasonably reflect behaviour and/or performance of the system when in actual use;',
+    'The water supply into the building was not functioning;',
+    'One or more components could not be accessed, potentially due to:',
+    '– Depth of hand digging required is more than 60 cm below the surface resulting in a large excavation not anticipated or normally encountered,',
+    '– Soils are very compacted and breaking through this layer could result in damage to a component below,',
+    '– Soils contain large rocks, cobble, building debris, that may result in a large excavation not anticipated or normally encountered',
+    '– High groundwater conditions over top of a component,',
+    '– Landscaped areas where the disturbance required for gaining access to a component may upset the property owner and/or require additional restoration work that would add an unforeseen expense to the client’s budget,',
+    '– The component is inaccessible due to asphalt, concrete or other paving materials, a structure or other obstruction',
+    'The effluent sample is about to be submitted to the lab. If an effluent sample could not be obtained, the reason should be explained in the report'] },
+  { code: 'e', term: 'Illegal or prohibited feature', detail: [
+    'It is suspected or confirmed that the system was installed without a permit or completed Filing document. This should be clarified in the report with all details given to substantiate the claim;',
+    'There is an intentional or non-intentional diversion that could or is allowing effluent to escape continuously or seasonally from the system;',
+    'The number of bedrooms or building floor space exceeds the original design of the system or the permit or Filing document issued;',
+    'A second residence or building is connected which exceeds the original design of the system or the permit or Filing document issued;',
+    'A sani-dump or other connection is installed that permits wastewater from sources other than this building to enter the system;',
+    'A garbourator or other device is installed in the building and connected to the system if the permit or Filing documents state they are not allowed for this system;',
+    'Backwash from, or floor drain around, a swimming pool or hot tub is connected to the system;',
+    'Backwash or drain from water treatment equipment is connected to the system;',
+    'A building, or extension to the building, was made over top a component;',
+    'The system is partially/fully within a neighbouring property; Note: Only permitted if both property owners make a legal agreement that is registered on the land titles;',
+    'Some or all of the system was modified, reducing horizontal setback standards as required at the time of construction;',
+    'One or more components do not meet required setbacks;',
+    'A residential system is receiving high strength and/or high volumes of wastewater; and,',
+    'The type and/or volume is contrary to the intended design and is not permitted unless prior permission from the Authorized Person/Health Authority was obtained.'] },
+  { code: 'f', term: 'Potential health or safety hazard', detail: [
+    'A Biological Hazard may be present:',
+    '– Effluent is or appears to be escaping the system to the surface;',
+    '– Effluent is backing up into the building where the effluent is or could likely overflow at some point within a plumbing fixture or appliance; and,',
+    '– Effluent is or has the potential of coming into contact with people in any manner that is or could pose a Health Hazard as defined under the Sewerage System Regulations, provincial Health Act, or any other regulation or act that may be applicable.',
+    'An Electrical Hazard may be present:',
+    '– An electrical health hazard is suspected or has been identified.',
+    'A Physical Hazard may be present:',
+    '– A severely broken, damaged, or unsecured lid, or a structurally unsound component that could pose a physical health hazard has been identified.',
+    'Where a PI discovers or suspects a health or safety hazard they should report the issue to the landowner immediately. Notification of the location and circumstances needs to be made to the local Health Authority, BC Safety Authority (electrical), local Building Department (electrical), Ministry of Environment, Environment Canada, Department of Fisheries & Oceans, or other appropriate agencies/authorities who will investigate and make a final determination whether such a hazard exists or not. The PI is required to make this notification under the ASTTBC Code of Ethics Principle 1 and 9.'] },
+];
+// Recommendation labels (ROWP 8.4.2 g-i).
+const REC_LABELS = [
+  { code: 'g', term: 'Improvement', detail: ['A recommendation that could improve safety or performance, or prevent a malfunction or health hazard if implemented. Often, these are items that were not required at the time the system was installed, such as risers to the surface, an effluent filter, or other features on systems built pre-Sewerage System Regulations. A baffle still in place but showing deterioration (preventative maintenance), or a pump chamber that does not have a high level alarm are two examples of improvements which could prevent serious future problems.'] },
+  { code: 'h', term: 'Caution', detail: ['A component, device, or feature that while allowed or legal to use, can be a source of problems or a need for increased maintenance and monitoring of some or all of the system. Continuous flushing urinals, over-sized jet tubs, multi-headed showers and in-sink garbage disposals for example. If any of these items are specifically not allowed according to the information on the permit or Filing, the item also becomes an “Illegal or Prohibited Feature.”'] },
+  { code: 'i', term: 'Repair', detail: ['A requirement that affects safety or performance and is necessary regardless of the system’s age. A missing baffle (performance) or a cracked lid (safety) are two examples of repairs.'] },
+];

@@ -85,3 +85,11 @@ details.sec.off>summary{color:var(--muted)}
 @keyframes sp{to{transform:rotate(360deg)}}
 .search{margin:6px 0 2px}
 .hint{font-size:13px;color:var(--muted);margin:4px 2px}
+
+.find{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;background:#fafbfc}
+.find .tag,.tag{font-size:12px;color:var(--muted);margin:4px 2px 0}
+button.info{flex:none;width:44px;height:44px;padding:0;border-radius:50%;background:#e8eefc;color:var(--blue);font-size:19px;font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:70}
+.sheet{background:#fff;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto;font-size:15px;width:100%;max-width:760px;margin:0 auto}
+.sheet ul{padding-left:20px}.sheet li{margin:4px 0}
+.sheet li.sub{margin-left:22px;list-style:circle}

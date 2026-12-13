@@ -1,5 +1,5 @@
 // Offline support: keeps a copy of the app on the phone.
-const VERSION = 'bcu-v2';
+const VERSION = 'bcu-v3';
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'js/app.js', 'js/db.js', 'js/text.js', 'js/pdf.js',
   'vendor/pdf-lib.min.js', 'vendor/fontkit.umd.min.js', 'fonts/Carlito-Regular.ttf', 'fonts/Carlito-Bold.ttf',
   'fonts/Carlito-Italic.ttf', 'fonts/Carlito-BoldItalic.ttf', 'img/logo.jpg', 'img/icon-180.png', 'img/icon-192.png', 'img/icon-512.png'];
