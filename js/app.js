@@ -285,6 +285,9 @@
 
   function bindEditor() {
     const form = $('#form');
+    // Keep the text box focused when the mic is tapped (on iPhone the first tap otherwise just closes the keyboard).
+    const keep = e => { if (e.target.closest('.mic')) e.preventDefault(); };
+    form.addEventListener('pointerdown', keep); form.addEventListener('mousedown', keep);
     form.addEventListener('input', e => {
       const el = e.target;
       if (el.dataset.cap != null) {
@@ -421,7 +424,7 @@
 
   function fileName(r) { return `BC Underground Inc ${r.projectNo.replace(/-/g, '_')} ${(r.address || '').split(',')[0]} Combined.pdf`.replace(/[\\/:*?"<>|]/g, ''); }
   async function makePdf(r) {
-    const bytes = await PDFGen.build(r, S);
+    const bytes = await PDFGen.build(r, S, { signed: r.status !== 'draft' });
     return new File([bytes], fileName(r), { type: 'application/pdf' });
   }
   async function preview() {
@@ -430,7 +433,7 @@
     try {
       const file = await makePdf(cur);
       const url = URL.createObjectURL(file);
-      $('#pdfout').innerHTML = `<div class="card"><h3>PDF ready</h3><p class="small muted">${esc(file.name)} · ${(file.size / 1048576).toFixed(1)} MB</p><div class="row"><a class="btn" href="${url}" target="_blank" rel="noopener">Open PDF</a><button class="sec" id="sharepdf">Save / share</button></div></div>`;
+      $('#pdfout').innerHTML = `<div class="card"><h3>PDF ready</h3><p class="small muted">Draft preview: your stamp is added once you approve the report.</p><p class="small muted">${esc(file.name)} · ${(file.size / 1048576).toFixed(1)} MB</p><div class="row"><a class="btn" href="${url}" target="_blank" rel="noopener">Open PDF</a><button class="sec" id="sharepdf">Save / share</button></div></div>`;
       $('#sharepdf').onclick = () => shareFiles([file], file.name);
       $('#pdfout').scrollIntoView({ behavior: 'smooth' });
     } catch (err) { console.error(err); toast('Could not build the PDF: ' + err.message, 5000); }
@@ -546,7 +549,7 @@
     const persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false;
     view.innerHTML = `
       <div class="card"><h3>Report sign-off</h3>${sf('inspector', 'Name and title')}${sf('reg', 'Registration')}${sf('phone', 'Phone')}${sf('email', 'Email')}
-        <label>Stamp / signature image (optional, shown beside your sign-off)</label><div id="stamp"></div>
+        <label>Stamp / signature image (your ROWP stamp is used if you don't choose one; it's added only after you approve a report)</label><div id="stamp"></div>
         <label class="btn sec filebtn" style="margin-top:6px">Choose image<input type="file" accept="image/*" id="stampin"></label></div>
       <div class="card"><h3>Project numbers</h3><label for="s-start">Lowest number for ${year}</label><input id="s-start" type="number" inputmode="numeric" value="${esc((S.startNumber || {})[year] || 1)}">
         <p class="hint">New reports use the next number after the highest one in the app, but never lower than this.</p></div>

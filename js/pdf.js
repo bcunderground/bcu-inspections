@@ -7,8 +7,8 @@ const PDFGen = (() => {
   async function loadAssets() {
     if (assets) return assets;
     const get = async u => new Uint8Array(await (await fetch(u)).arrayBuffer());
-    const [r, b, i, bi, logo] = await Promise.all(['fonts/Carlito-Regular.ttf', 'fonts/Carlito-Bold.ttf', 'fonts/Carlito-Italic.ttf', 'fonts/Carlito-BoldItalic.ttf', 'img/logo.jpg'].map(get));
-    assets = { r, b, i, bi, logo };
+    const [r, b, i, bi, logo, stamp] = await Promise.all(['fonts/Carlito-Regular.ttf', 'fonts/Carlito-Bold.ttf', 'fonts/Carlito-Italic.ttf', 'fonts/Carlito-BoldItalic.ttf', 'img/logo.jpg', 'img/stamp.png'].map(get));
+    assets = { r, b, i, bi, logo, stamp };
     return assets;
   }
 
@@ -265,8 +265,9 @@ const PDFGen = (() => {
     fl.ensure(170);
     fl.text(`**${(S.inspector || '').split(',')[0]},** ${(S.inspector || '').split(',').slice(1).join(',').trim()}`, { italic: false, after: 1 });
     fl.text(S.reg, { italic: true, after: 4 });
-    if (S.stampId) {
-      const st = await getImg(S.stampId);
+    // Stamp + signature only go on once the report is approved.
+    if (opts.signed) {
+      const st = S.stampId ? await getImg(S.stampId) : await doc.embedPng(A.stamp);
       if (st) { const h = 62, w = st.width * h / st.height; fl.page.drawImage(st, { x: ML + 6, y: fl.y - h, width: w, height: h }); fl.y -= h + 8; }
     } else fl.gap(8);
     fl.text(S.phone, { italic: true, after: 1 });
