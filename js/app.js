@@ -53,8 +53,10 @@
 
   // ---------- routing ----------
   function go(h) { if (location.hash === h) render(); else location.hash = h; }
+  // Swap the current screen without adding a history step (stops back-button loops).
+  function swap(h) { if (location.hash === h) return render(); history.replaceState(null, '', h || location.pathname + location.search); render(); }
   window.addEventListener('hashchange', render);
-  $('#back').onclick = () => { save(true); history.length > 1 ? history.back() : go(''); };
+  $('#back').onclick = () => { save(true); swap(''); };
   $('#settingsBtn').onclick = () => go('#settings');
   async function render() {
     save(true);
@@ -155,7 +157,7 @@
   async function editor(id) {
     cur = await DB.get('reports', id);
     if (!cur) return go('');
-    if (cur.status !== 'draft') return go(`#send/${id}`);
+    if (cur.status !== 'draft') return swap(`#send/${id}`);
     if (!cur.findings) { cur.findings = (cur.generally || '').split('\n').map(t => t.trim()).filter(Boolean).map(text => ({ code: 'custom', text })); if (!cur.findings.length) cur.findings.push({ code: '' }); }
     setTitle(cur.projectNo);
     const r = cur;
@@ -462,7 +464,7 @@
     if (!confirm(`Approve this report? Next you'll email the PDF to ${S.email}. You can still un-approve it to make changes.`)) return;
     cur.status = 'approved'; cur.approvedAt = Date.now(); cur.sent = {};
     save(true);
-    go(`#send/${cur.id}`);
+    swap(`#send/${cur.id}`);
   }
   async function delReport() {
     if (!confirm('Delete this report and all its photos? This cannot be undone.')) return;
@@ -484,7 +486,7 @@
   async function sendView(id) {
     cur = await DB.get('reports', id);
     if (!cur) return go('');
-    if (cur.status === 'draft') return go(`#r/${id}`);
+    if (cur.status === 'draft') return swap(`#r/${id}`);
     const r = cur;
     setTitle(r.projectNo);
     const emails = emailsFor(r);
@@ -520,7 +522,7 @@
 
     view.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.id === 'unapprove') { if (!confirm('Move this report back to draft so you can edit it? You\'ll need to approve it again.')) return; r.status = 'draft'; save(true); return go(`#r/${id}`); }
+      if (b.id === 'unapprove') { if (!confirm('Move this report back to draft so you can edit it? You\'ll need to approve it again.')) return; r.status = 'draft'; save(true); return swap(`#r/${id}`); }
       if (b.dataset.share) {
         if (!file) return toast('PDF is still being prepared…');
         const em = emails.find(x => x.key === b.dataset.share);
