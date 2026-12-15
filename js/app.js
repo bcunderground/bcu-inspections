@@ -68,7 +68,7 @@
     if (v === 'r') return editor(id);
     if (v === 'send') return sendView(id);
     if (v === 'settings') return settingsView();
-    cur = null; return home();
+    cur = null; if (window.__updateReady) { location.reload(); return; } return home();
   }
   function setTitle(t) { $('#title').innerHTML = t ? `<span>${esc(t)}</span>` : '<img src="img/logo.jpg" alt="BC Underground Inc" id="barlogo">'; }
 
@@ -620,7 +620,12 @@
       render();
       PDFGen.loadAssets().catch(() => {});
     } catch (err) { view.innerHTML = `<p class="pad">Could not start: ${esc(err.message)}</p>`; }
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if ('serviceWorker' in navigator) {
+      const had = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register('sw.js').then(reg => reg.update()).catch(() => {});
+      // A new version arrived: switch to it straight away if you're on the start page, otherwise next time you go back to it.
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; window.__updateReady = true; if (!location.hash) location.reload(); });
+    }
     // re-check due reports when coming back to the app
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !location.hash) render(); });
   })();
