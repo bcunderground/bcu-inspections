@@ -58,6 +58,7 @@
   window.addEventListener('hashchange', render);
   $('#back').onclick = () => { save(true); swap(''); };
   $('#settingsBtn').onclick = () => go('#settings');
+  $('#title').onclick = () => { save(true); swap(''); };
   async function render() {
     save(true);
     view.onclick = view.onchange = view.oninput = null;
@@ -507,6 +508,7 @@
         </div>
         <label class="check"><input type="checkbox" data-sent="${e.key}" ${r.sent[e.key] ? 'checked' : ''}> Emailed to me</label></div>`).join('')}
       <p class="hint">"Email PDF to me" copies ${esc(S.email)} first. Pick Gmail, then paste the address into the To line. The message is already written to the client, so you can forward it as is.</p>
+      <button class="sec" id="gohome" style="width:100%;margin:16px 0 0">Back to start page</button>
       ${r.status !== 'sent' ? '<button class="danger" id="unapprove" style="width:100%;margin:16px 0">Un-approve and edit</button>' : '<button class="sec" id="unapprove" style="width:100%;margin:16px 0">Re-open for editing</button>'}`;
 
     let file, inv;
@@ -522,6 +524,7 @@
 
     view.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'gohome') return swap('');
       if (b.id === 'unapprove') { if (!confirm('Move this report back to draft so you can edit it? You\'ll need to approve it again.')) return; r.status = 'draft'; save(true); return swap(`#r/${id}`); }
       if (b.dataset.share) {
         if (!file) return toast('PDF is still being prepared…');
@@ -616,6 +619,7 @@
   (async () => {
     try {
       await loadSettings();
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search); // always open on the start page
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
       render();
       PDFGen.loadAssets().catch(() => {});
