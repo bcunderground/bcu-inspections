@@ -153,7 +153,53 @@
     for (const img of grid.querySelectorAll('img[data-blob]')) img.src = await blobUrl(img.dataset.blob);
   }
 
-  function sectionDone(k) { const d = cur.sections[k]; return !!(d.notes || (d.photos || []).length || d.scum || d.sludge); }
+  function sectionDone(k) { const d = cur.sections[k]; return !!(d.notes || (d.photos || []).length || d.scum || d.sludge || (k === 'scum' && PumpEst.line(cur))); }
+
+  // Pump-out estimate (SPM Table III-35), inside Scum & Sludge.
+  const EST = 'sections.scum.est';
+  function estFields() {
+    const e = cur.sections.scum.est || {};
+    const opt = (v, label, sel) => `<option value="${v}" ${v === (sel || '') ? 'selected' : ''}>${esc(label)}</option>`;
+    return `<h3 style="margin-top:20px">Pump-out estimate</h3>
+      <button type="button" class="sec" id="pumptable" style="width:100%">View SPM Table III-35</button>
+      <label class="check"><input type="checkbox" data-f="${EST}.vacant" ${e.vacant ? 'checked' : ''}> House is vacant</label>
+      <div class="grid2" id="estocc" ${e.vacant ? 'hidden' : ''}>
+        <div>${inp(`${EST}.size`, 'Tank size', 'text', 'e.g. 1000', 'inputmode="decimal"')}</div>
+        <div><label for="f-${EST}.unit">Size is in</label><select id="f-${EST}.unit" data-f="${EST}.unit">${opt('', 'Imperial gallons', e.unit)}${opt('L', 'Litres', e.unit)}</select></div>
+        <div>${inp(`${EST}.people`, 'Number of people', 'text', 'e.g. 4', 'inputmode="numeric"')}</div>
+      </div>
+      <div class="grid2">
+        <div><label for="f-${EST}.muni">Municipality</label><select id="f-${EST}.muni" data-f="${EST}.muni">${opt('', 'Choose…', '')}${CRD_MUNIS.map(m => opt(m, m, PumpEst.evaluate(cur).muni)).join('')}${opt('other', 'Anywhere else (no CRD bylaw)', e.muni)}</select></div>
+        <div><label for="f-${EST}.sysType">System type</label><select id="f-${EST}.sysType" data-f="${EST}.sysType">${opt('', 'Choose…', e.sysType)}${opt('1', 'Type 1', e.sysType)}${opt('2', 'Type 2 or 3', e.sysType)}</select></div>
+        <div>${inp(`${EST}.last`, 'Last pump-out date', 'text', 'Blank prints "unknown"')}</div>
+      </div>
+      <div id="estout"></div>`;
+  }
+  function drawEst() {
+    const w = $('#estout'); if (!w) return;
+    const e = cur.sections.scum.est || {}, v = PumpEst.evaluate(cur);
+    $('#estocc').hidden = !!e.vacant;
+    document.getElementById(`f-${EST}.muni`).value = v.muni;
+    let h = `<label>Prints in section 1.4</label><p class="hint">Last pump-out: ${esc(PumpEst.lastPump(cur))}</p>`;
+    if (e.omit) h += '<p class="hint">The estimate is left out of this report.</p><button type="button" class="ghost" data-est="back">Put the estimate back</button>';
+    else if (e.custom) h += `${ta(`${EST}.text`, 'Your wording', '', 6)}<p class="hint">You changed this line, so it won't update if you change the details above.</p><button type="button" class="ghost" data-est="reset">Use standard wording again</button><button type="button" class="ghost" data-est="omit">Leave out of report</button>`;
+    else if (v.auto) h += `<div class="card small" style="margin:4px 0">${esc(v.auto)}</div><button type="button" class="ghost" data-est="edit">Change the wording</button><button type="button" class="ghost" data-est="omit">Leave out of report</button>`;
+    else h += `<p class="hint">No estimate yet. Still needed: ${esc(v.missing.join(', '))}.</p><button type="button" class="ghost" data-est="omit">Leave out of report</button>`;
+    if (v.hit && v.hit.notRec) h += `<div class="banner wait small"><b>For you only, not printed:</b> the SPM does not recommend a ${v.hit.size.toLocaleString('en-CA')} ${e.unit === 'L' ? 'L' : 'Imp. gal'} tank for ${v.hit.people} people (the table figure used here).</div>`;
+    w.innerHTML = h;
+  }
+  function showPumpTable() {
+    const T = PUMP_TABLE, hit = PumpEst.evaluate(cur).hit;
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><b>SPM Table III-35: Estimated septic tank pumping frequencies in years</b> <span class="tag">(for you only, not printed)</span>
+      <table class="ptab"><thead><tr><th rowspan="2">Imp. gal</th><th rowspan="2">Litres</th><th colspan="6">Number of people</th></tr><tr>${T.people.map(p => `<th>${p}</th>`).join('')}</tr></thead>
+      <tbody>${T.rows.map((r, i) => `<tr><th>${r.gal.toLocaleString('en-CA')}</th><th>${r.L.toLocaleString('en-CA')}</th>${r.years.map((y, j) => `<td class="${j >= T.people.length - r.notRec ? 'nr' : ''} ${hit && hit.row === i && hit.col === j ? 'hit' : ''}">${y == null ? '' : y.toFixed(1)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <p class="hint">Shaded = tank size not recommended by the SPM for that many people. Blank = no figure in the SPM.${hit ? ' Blue outline = the figure used for this report.' : ''}</p>
+      <p class="hint">For year-round residences. The SPM says regular monitoring of the scum and sludge levels is the best way to determine a pump out frequency. SPM V3, III-8.7, page A27.</p>
+      <button type="button" style="width:100%">Close</button></div>`;
+    m.onclick = e => { if (e.target === m || e.target.tagName === 'BUTTON') m.remove(); };
+    document.body.appendChild(m);
+  }
 
   async function editor(id) {
     cur = await DB.get('reports', id);
@@ -169,7 +215,8 @@
         <label class="check"><input type="checkbox" data-f="sections.${s.key}.on" ${d.on ? 'checked' : ''}> Include in report</label>
         ${inp(`sections.${s.key}.title`, 'Heading (leave blank for standard)', 'text', s.title)}
         ${s.special === 'scum' ? `<div class="grid2">${inp(`sections.${s.key}.scum`, 'Scum (inches)', 'text', 'e.g. 18', 'inputmode="decimal"')}${inp(`sections.${s.key}.sludge`, 'Sludge (inches)', 'text', 'e.g. 5', 'inputmode="decimal"')}${inp(`sections.${s.key}.scum2`, 'Chamber 2 scum (optional)', 'text', '', 'inputmode="decimal"')}${inp(`sections.${s.key}.sludge2`, 'Chamber 2 sludge (optional)', 'text', '', 'inputmode="decimal"')}</div>
-          <label for="f-pump">Pump-out</label><select id="f-pump" data-f="sections.${s.key}.pump"><option value="">Choose…</option><option value="yes" ${d.pump === 'yes' ? 'selected' : ''}>Required</option><option value="no" ${d.pump === 'no' ? 'selected' : ''}>Not required at the time of the assessment</option></select>` : ''}
+          <label for="f-pump">Pump-out</label><select id="f-pump" data-f="sections.${s.key}.pump"><option value="">Choose…</option><option value="yes" ${d.pump === 'yes' ? 'selected' : ''}>Required</option><option value="no" ${d.pump === 'no' ? 'selected' : ''}>Not required at the time of the assessment</option></select>
+          ${estFields()}` : ''}
         ${ta(`sections.${s.key}.notes`, 'Observations', 'Tap here, then dictate what you see')}
         ${photoBlock(`sections.${s.key}.photos`)}
       </div></details>`;
@@ -243,7 +290,7 @@
       </form>
       <div id="pdfout"></div>`;
 
-    drawObjective(); drawAppendices(); drawFindings();
+    drawObjective(); drawAppendices(); drawFindings(); drawEst();
     for (const el of view.querySelectorAll('[data-photos]')) drawPhotos(el);
     bindEditor();
   }
@@ -303,6 +350,7 @@
       setPath(cur, f, v);
       if (['num', 'year', 'type'].includes(f)) refreshNo();
       if (['address', 'inspDate', 'crdConf', 'reason', 'type'].includes(f) && !cur.objective) drawObjective();
+      if (f === 'address' || (f.startsWith(EST) && f !== `${EST}.text`)) drawEst();
       const det = el.closest('details[data-sec]');
       if (det) { det.querySelector('.dot').classList.toggle('done', sectionDone(det.dataset.sec)); if (f.endsWith('.on')) det.classList.toggle('off', !v); }
       save();
@@ -339,6 +387,16 @@
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.mic) return dictate(b);
       if (b.dataset.info) return showInfo(b.dataset.info);
+      if (b.id === 'pumptable') return showPumpTable();
+      if (b.dataset.est) {
+        const x = cur.sections.scum.est = cur.sections.scum.est || {}, a = b.dataset.est;
+        stopDictation();
+        if (a === 'edit') { x.text = PumpEst.evaluate(cur).auto; x.custom = true; }
+        if (a === 'reset') { x.text = ''; x.custom = false; }
+        if (a === 'omit') x.omit = true;
+        if (a === 'back') x.omit = false;
+        save(true); return drawEst();
+      }
       if (b.id === 'addfind') { cur.findings.push({ code: '' }); save(true); return drawFindings(); }
       if (b.dataset.delfind) { cur.findings.splice(+b.dataset.delfind, 1); if (!cur.findings.length) cur.findings.push({ code: '' }); save(true); return drawFindings(); }
       if (b.dataset.reclabel) {
@@ -457,13 +515,15 @@
     if (!r.email) p.push(r.type === 're' ? 'buyer email' : 'owner email');
     if (r.type === 'crd' && !r.crdConf) p.push('CRD Confirmation Number');
     if (r.type === 'crd' && !r.invoice) p.push('CRD invoice (the "Backup")');
+    const sc = r.sections.scum, est = (sc && sc.est) || {};
+    if (sc && sc.on && (sectionDone('scum') || sc.pump || est.size || est.people) && !est.omit && !est.custom && !PumpEst.line(r)) p.push(`pump-out estimate (${PumpEst.evaluate(r).missing.join(', ')})`);
     return p;
   }
   async function approve() {
     const p = problems(cur);
     if (p.length && !confirm(`Still missing: ${p.join(', ')}.\n\nApprove anyway?`)) return;
     if (!confirm(`Approve this report? Next you'll email the PDF to ${S.email}. You can still un-approve it to make changes.`)) return;
-    cur.status = 'approved'; cur.approvedAt = Date.now(); cur.sent = {};
+    cur.status = 'approved'; cur.approvedAt = Date.now(); cur.wording = 2; cur.sent = {};
     save(true);
     swap(`#send/${cur.id}`);
   }

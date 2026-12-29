@@ -93,3 +93,9 @@ button.info{flex:none;width:44px;height:44px;padding:0;border-radius:50%;backgro
 .sheet{background:#fff;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto;font-size:15px;width:100%;max-width:760px;margin:0 auto}
 .sheet ul{padding-left:20px}.sheet li{margin:4px 0}
 .sheet li.sub{margin-left:22px;list-style:circle}
+[hidden]{display:none!important}
+.ptab{border-collapse:collapse;width:100%;margin:10px 0;font-size:13px;text-align:center}
+.ptab th,.ptab td{border:1px solid var(--line);padding:7px 2px}
+.ptab th{background:#f2f4f7}
+.ptab .nr{background:#fbe3c0}
+.ptab .hit{outline:3px solid var(--blue);outline-offset:-3px;font-weight:700}
