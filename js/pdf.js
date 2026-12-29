@@ -314,7 +314,8 @@ const PDFGen = (() => {
 
   async function section(fl, s, r, getImg) {
     const d = r.sections[s.key];
-    const hasScum = s.special === 'scum' && (d.scum || d.sludge || d.scum2 || d.sludge2 || d.pump);
+    const old = PumpEst.oldWording(r), estLine = s.special === 'scum' && !old ? PumpEst.line(r) : '';
+    const hasScum = s.special === 'scum' && (d.scum || d.sludge || d.scum2 || d.sludge2 || d.pump || estLine);
     if (!hasScum && !(d.notes || '').trim() && !(d.photos || []).length) return; // nothing recorded: leave it out
     const title = d.title || s.title;
     fl.heading(title, { before: 8, after: 8 });
@@ -324,10 +325,12 @@ const PDFGen = (() => {
       if (d.scum !== '' && d.scum != null) rows.push(`Scum \u2013 ${d.scum}"`);
       if (d.sludge !== '' && d.sludge != null) rows.push(`Sludge \u2013 ${d.sludge}"`);
       if (d.scum2 || d.sludge2) { rows.unshift('Chamber 1'); rows.push('Chamber 2'); if (d.scum2) rows.push(`Scum \u2013 ${d.scum2}"`); if (d.sludge2) rows.push(`Sludge \u2013 ${d.sludge2}"`); }
+      if (!old) rows.push(`Last pump-out: ${PumpEst.lastPump(r)}`);
       rows.forEach(t => fl.text(t, { after: 2 }));
       fl.gap(8);
       const rec = d.pump === 'yes' ? ' At the time of the assessment, a pump out is required.' : d.pump === 'no' ? ' At the time of the assessment, a pump out is not required.' : '';
-      fl.text(TEXT.pumpRule + rec, { after: 8 });
+      fl.text((old ? TEXT.pumpRuleOld : TEXT.pumpRule) + rec, { after: 8 });
+      fl.text(estLine, { after: 8 });
     }
     if (s.group === 'eval') {
       (d.notes || '').split('\n').map(t => t.trim()).filter(Boolean).forEach(t => {
@@ -340,7 +343,8 @@ const PDFGen = (() => {
   }
 
   function masterSheet(doc, f, logo, r, prev) {
-    const comps = MASTER.filter(m => r.master && r.master[m.key] && r.master[m.key].on);
+    const old = PumpEst.oldWording(r);
+    const comps = MASTER.filter(m => r.master && r.master[m.key] && r.master[m.key].on).map(m => (old && m.note === PUMP_NOTE ? { ...m, note: PUMP_NOTE_OLD } : m));
     if (!comps.length) return;
     const M = 40, TW = W - 2 * M, C1 = 230, C2 = 52, C3 = TW - C1 - C2, FS = 9;
     let page, y;

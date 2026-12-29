@@ -12,7 +12,9 @@ const TEXT = {
   limitations112: '**Conflict of Interest.** BC Underground Inc. represents that it presently has no interest, which would conflict in any manner with the system inspection and or reporting in this document.',
   recordsIntro: 'As part of the assessment, BC Underground Inc contacted Vancouver Island Health Authority (VIHA) and requested a copy of the Septic System Record (commonly referred to as a “filing”).  Summary of documents reviewed or requested as part of the assessment',
   scumIntro: 'At the time of the site assessment the approx. scum and sludge levels were as follow:',
-  pumpRule: 'In general, a pump-out is recommended when the combined scum and sludge layers exceed 30% of the tank’s working volume.',
+  pumpRule: 'In general, a pump-out is recommended when total solids accumulations (scum and sludge) are more than 1/3 of the internal height of the tank (SPM III-7.3.3).',
+  // Wording used before version 1.6. Only for reports approved back then, so their PDFs never change.
+  pumpRuleOld: 'In general, a pump-out is recommended when the combined scum and sludge layers exceed 30% of the tank’s working volume.',
   maintainTitle: 'MAINTAIN',
   maintainSub: 'Regular maintenance of your septic System is Critical to its lifespan.',
   maintainIntro: 'A well-maintained system can last a long time, estimated at 40 years before significant repair or replacement is needed.  Unmaintained systems commonly malfunction within 15 years or less.',
@@ -57,7 +59,8 @@ const MEASURE = [
   'Approx total depth of effluent Chamber 1', 'Approx total depth of sludge level Chamber 1', 'Approx total depth of scum level Chamber 1',
   'Approx total depth of effluent Chamber 2', 'Approx total depth of sludge level Chamber 2', 'Approx total depth of scum level Chamber 2',
 ];
-const PUMP_NOTE = 'NOTE:  Pump out frequency to be determined by scum and sludge levels in the septic tank.  Typical time between tank pump outs is 3 to 5 years.';
+const PUMP_NOTE = 'NOTE:  Pump out frequency to be determined by scum and sludge levels in the septic tank.  See SPM Table III-35 for estimated intervals.';
+const PUMP_NOTE_OLD = 'NOTE:  Pump out frequency to be determined by scum and sludge levels in the septic tank.  Typical time between tank pump outs is 3 to 5 years.';
 const MASTER = [
   { key: 'septic', name: 'Septic Tank', vol: true, on: true, measure: true, note: PUMP_NOTE, tasks: [
     'Check tank lid and risers for signs of leaking or cracks', 'Inspect and clean effluent filter(s).  Replace if necessary', 'Note amount of growth on effluent filter',
@@ -163,3 +166,72 @@ const REC_LABELS = [
   { code: 'h', term: 'Caution', detail: ['A component, device, or feature that while allowed or legal to use, can be a source of problems or a need for increased maintenance and monitoring of some or all of the system. Continuous flushing urinals, over-sized jet tubs, multi-headed showers and in-sink garbage disposals for example. If any of these items are specifically not allowed according to the information on the permit or Filing, the item also becomes an “Illegal or Prohibited Feature.”'] },
   { code: 'i', term: 'Repair', detail: ['A requirement that affects safety or performance and is necessary regardless of the system’s age. A missing baffle (performance) or a cracked lid (safety) are two examples of repairs.'] },
 ];
+
+// SPM V3 Table III-35: Estimated Septic Tank Pumping Frequencies in Years (page A27).
+// null = blank in the SPM. notRec = how many cells, counted from the right, are above the SPM's thick line (size not recommended).
+const PUMP_TABLE = {
+  people: [2, 4, 6, 8, 10, 12],
+  rows: [
+    { L: 2300, gal: 500, years: [8.0, 2.9, 1.6, 1.0, 0.7, 0.6], notRec: 6 },
+    { L: 2700, gal: 600, years: [10.5, 3.7, 2.1, 1.3, 1.0, 0.7], notRec: 6 },
+    { L: 3405, gal: 750, years: [14.6, 5.2, 2.9, 1.9, 1.3, 1.0], notRec: 4 },
+    { L: 4100, gal: 900, years: [null, 6.8, 3.7, 2.4, 1.8, 1.3], notRec: 3 },
+    { L: 4500, gal: 1000, years: [null, 8.0, 4.4, 2.9, 2.1, 1.6], notRec: 3 },
+    { L: 5000, gal: 1100, years: [null, 9.2, 5.0, 3.3, 2.4, 1.8], notRec: 3 },
+    { L: 5900, gal: 1300, years: [null, 11.8, 6.5, 4.2, 3.0, 2.3], notRec: 2 },
+    { L: 6800, gal: 1500, years: [null, null, 8.0, 5.2, 3.7, 2.9], notRec: 1 },
+    { L: 7300, gal: 1600, years: [null, null, 8.8, 5.7, 4.1, 3.1], notRec: 1 },
+  ],
+};
+// Municipalities covered by CRD Bylaw 3479 (Central Saanich is NOT one of them).
+const CRD_MUNIS = ['Colwood', 'Langford', 'North Saanich', 'Saanich', 'View Royal'];
+
+const PumpEst = (() => {
+  const num = v => parseFloat(String(v == null ? '' : v).replace(/[,\s]/g, '')) || 0;
+  // Only trusts a municipality written on its own after a comma, so "West Saanich Road, Sidney" or "Central Saanich" never match.
+  function muni(r, e) {
+    if (e.muni) return e.muni;
+    const parts = (r.address || '').split(',').slice(1).map(s => s.replace(/\s+(BC|B\.C\.|British Columbia)\b.*$/i, '').trim().toLowerCase());
+    return CRD_MUNIS.find(m => parts.includes(m.toLowerCase())) || '';
+  }
+  // Marek's rules: next smaller tank, next higher occupancy; a blank cell moves on to the next higher occupancy.
+  function lookup(size, unit, people) {
+    const key = unit === 'L' ? 'L' : 'gal', T = PUMP_TABLE;
+    let row = -1;
+    T.rows.forEach((x, i) => { if (x[key] <= size) row = i; });
+    let col = T.people.findIndex(p => p >= people);
+    if (row < 0 || col < 0) return null;
+    while (T.rows[row].years[col] == null) col++;
+    return { row, col, years: T.rows[row].years[col], size: T.rows[row][key], people: T.people[col],
+      exact: T.rows[row][key] === size && T.people[col] === people, notRec: col >= T.people.length - T.rows[row].notRec };
+  }
+  function evaluate(r) {
+    const e = ((r.sections || {}).scum || {}).est || {};
+    const size = num(e.size), people = Math.ceil(num(e.people)), m = muni(r, e), missing = [];
+    if (!e.vacant) { if (size <= 0) missing.push('tank size'); if (people <= 0) missing.push('number of people'); }
+    if (!m && e.sysType !== '2') missing.push('municipality');
+    if (!e.sysType && m !== 'other') missing.push('system type');
+    const hit = !e.vacant && size > 0 && people > 0 ? lookup(size, e.unit, people) : null;
+    const out = { missing, hit, muni: m, auto: '' };
+    if (missing.length) return out;
+    const crd = m !== 'other' && e.sysType === '1';
+    const tail = 'Actual timing is to be determined by regular monitoring of scum and sludge levels' + (crd ? ', or by the 5-year pump-out requirement of CRD Bylaw No. 3479, whichever comes first.' : '.');
+    const tank = n => `${/^8/.test(n) ? 'an' : 'a'} ${n.toLocaleString('en-CA')} ${e.unit === 'L' ? 'L' : 'Imp. gal'} tank`;
+    const occ = n => `${n} occupant${n === 1 ? '' : 's'}`;
+    if (e.vacant) out.auto = `The residence was vacant at the time of the assessment, so a pump-out interval could not be estimated. ${tail}`;
+    else if (!hit) out.auto = `The SPM (Table III-35) does not give an estimated pump-out interval for ${tank(size)} and ${occ(people)}. ${tail}`;
+    else out.auto = `Based on ${tank(size)} and ${occ(people)}, the SPM (Table III-35) estimates a pump-out interval of approximately ${hit.years} year${hit.years === 1 ? '' : 's'} from the last pump-out, for a year-round residence. `
+      + (hit.exact ? '' : `The table has no figure for this exact combination, so its figure for ${tank(hit.size)} and ${occ(hit.people)} was used. `)
+      + `This is an estimate only and will change with occupancy. ${tail}`;
+    return out;
+  }
+  // The line that prints ('' = nothing prints).
+  function line(r) {
+    const e = ((r.sections || {}).scum || {}).est || {};
+    return e.omit ? '' : e.custom ? (e.text || '').trim() : evaluate(r).auto;
+  }
+  const lastPump = r => ((((r.sections || {}).scum || {}).est || {}).last || '').trim() || 'unknown';
+  // Reports approved before version 1.6 keep the wording they were approved with.
+  const oldWording = r => r.status !== 'draft' && !r.wording;
+  return { evaluate, line, lastPump, lookup, oldWording };
+})();
